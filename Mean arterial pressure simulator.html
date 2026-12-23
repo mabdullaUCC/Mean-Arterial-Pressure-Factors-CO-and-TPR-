@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mean arterial pressure simulator</title>
+<meta name="claude:search" content="An interactive physiology simulator of mean arterial pressure. The aorta swells or shrinks and the muscular arterioles squeeze or relax until outflow matches cardiac output, while a point moves on a graph of pressure against cardiac output with constriction and dilation lines. The viewer picks scenarios or moves sliders for heart rate, stroke volume and resistance. A Conditions page compares hypertension, heart failure, blood loss, types of shock, pregnancy and phaeochromocytoma. Shows MAP = CO x TPR. Fits on one screen, drawings left and controls right.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1112);--side:light-dark(#fdecc8,#2d2415);--ink:light-dark(#2b1512,#fbf1ea);--soft:light-dark(#6b5048,#cfb9ae);--line:light-dark(#eadfd8,#45322d);--edge:light-dark(#d8bd84,#6a5630);--red:light-dark(#c8242f,#ff6f6b);--blood:light-dark(#ea7168,#b53d3c);--blue:light-dark(#1f56c4,#8bb2ff);--wall:light-dark(#b8aca3,#8b7d74);--mus:light-dark(#6b2a75,#d79be0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(20px,3.2vh,30px);line-height:1.05;margin:0;font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+</head><body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,31vw,390px);height:100%}
+main{display:flex;flex-direction:column;gap:clamp(4px,1vh,12px);padding:clamp(10px,2vh,22px) clamp(14px,2vw,30px);min-height:0}
+#why{color:var(--soft);min-height:1.35em;margin:0}
+#top{flex:1 1 0;min-height:0}#bot{flex:1.25 1 0;min-height:0}
+svg{display:block;width:100%;height:100%}
+svg text{fill:var(--ink);font-size:14px}#ao text{font-size:var(--fs,14px)}svg .s{fill:var(--soft)}svg .b{font-weight:700}
+.eq{display:flex;gap:clamp(8px,1.6vw,22px);align-items:center;border-top:2px solid var(--ink);padding-top:6px;font-size:13px;color:var(--soft)}
+.eq b{display:block;font-size:clamp(18px,3.2vh,28px);line-height:1.15;color:var(--ink);white-space:nowrap}
+.eq>span{font-size:24px;color:var(--ink)}
+#state{margin-left:auto;text-align:right;font-size:15px;color:var(--ink);font-weight:600}
+aside{background:var(--side);display:flex;flex-direction:column;justify-content:space-between;gap:clamp(6px,1.4vh,16px);padding:clamp(10px,2vh,22px) clamp(14px,1.6vw,24px);overflow-y:auto;min-height:0}
+.pre{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pre button{min-height:clamp(36px,6vh,46px);border:1px solid var(--edge);border-radius:6px;background:var(--bg);padding:3px 4px;line-height:1.15;font-size:14px;transition:background-color .4s,color .4s,border-color .4s}
+.pre button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:light-dark(#fff,#2a0b0e);font-weight:600}
+.sl{display:grid;gap:clamp(4px,1.4vh,14px)}
+.sl label{display:flex;justify-content:space-between;font-size:14px}
+.sl output{font-weight:700}
+.sl input{width:100%;margin:0;height:clamp(22px,4vh,32px);accent-color:var(--red)}
+[hidden]{display:none!important}
+.pre.tab button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#cpre button{min-height:clamp(30px,5vh,44px)}
+dl{margin:0;font-size:14px;min-height:7.6em}dt{font-weight:700;float:left;margin-right:.4em}dt::after{content:":"}dd{margin:0 0 4px}
+ol{margin:0;padding-left:1.2em;font-size:14px}li{margin-bottom:4px}
+@media(max-width:640px),(max-height:430px){.app{display:block;height:auto}#top{height:190px;flex:none}#bot{height:260px;flex:none}.eq{flex-wrap:wrap}#state{margin:0;text-align:left;width:100%}aside{gap:18px}.pre button{min-height:44px}.sl input{height:36px}}
+</style>
+<div class="app">
+<main>
+<h1>What sets mean arterial pressure?</h1>
+<p id="why" aria-live="polite" aria-atomic="true"></p>
+<div id="top"><svg id="ao" viewBox="0 0 680 178" role="img" aria-label="Aorta filling from the heart and emptying through the arterioles">
+<path id="tube" fill="var(--blood)" stroke="var(--red)" stroke-width="3"/><g id="cells"></g>
+<path id="rest" fill="none" stroke="var(--bg)" stroke-width="2.500" stroke-dasharray="7 5"/>
+<path id="push" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+<path id="wa" fill="var(--mus)"/><path id="nl" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/><path id="sq" fill="none" stroke="var(--bg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text class="b" id="ta" x="522" y="26" text-anchor="middle" style="fill:var(--mus)"></text><text class="b" id="tr" x="522" y="136" text-anchor="middle" style="fill:var(--mus)"></text><path id="ain" fill="var(--blue)"/><path id="aout" fill="var(--blue)"/>
+<text class="b" id="mt" x="270" y="83" text-anchor="middle" style="font-size:24px;fill:light-dark(#2b0d0b,#fff)"></text>
+<text id="ti" x="4" y="172"></text><text id="tv" x="270" y="172" text-anchor="middle"></text><text id="to" x="676" y="172" text-anchor="end"></text></svg></div>
+<div id="bot"><svg id="gr" role="img"></svg></div>
+<div class="eq"><div>CO, L/min<b id="e0"></b></div><span>×</span><div>TPR, mmHg/(L/min)<b id="e1"></b></div><span>=</span><div>MAP, mmHg<b id="e2"></b></div><div id="state"></div></div>
+</main>
+<aside>
+<div class="pre tab" role="group" aria-label="Page"><button type="button" id="v0">Factors</button><button type="button" id="v1">Conditions</button></div>
+<div class="pre" id="pre"></div>
+<div class="pre" id="cpre" hidden></div>
+<div class="sl" id="sl"></div>
+<ol id="steps"><li>Change the flow in, or the exit.</li><li>Blood collects in the aorta, or drains.</li><li>Pressure shifts until out equals in.</li></ol>
+<dl id="dl" hidden><dt>Main problem</dt><dd id="d0"></dd><dt>Response</dt><dd id="d1"></dd><dt>Clue</dt><dd id="d2"></dd></dl>
+</aside>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),C=1.17,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PR=[['Rest',[70,70,19],'Flow out matches flow in, so pressure holds steady at 93.'],
+['Higher cardiac output',[90,78,19],'More flow in with the same exit: the aorta fills and MAP rises.'],
+['Vasoconstriction',[70,70,27],'Same flow in with a narrower exit: the aorta fills and MAP rises.'],
+['Vasodilation',[70,70,12],'Same flow in with a wider exit: the aorta drains and MAP falls.'],
+['Exercise',[130,105,7.5],'Flow nearly triples, but muscle arterioles dilate, so MAP rises only a little.'],
+['Blood loss',[110,30,25],'Stroke volume falls; faster beats and constriction limit the drop in MAP.']];
+const CD=[['Normal',[70,70,19],'Healthy at rest: normal output and normal resistance give a MAP of 93.','None.','The baroreflex keeps MAP steady from minute to minute.','Everything here is the baseline to compare with.'],
+['Hypertension',[70,70,26],'Arterioles stay narrowed, so MAP settles high at a normal output.','Pipes. Resistance is too high.','The baroreflex resets and defends the higher pressure.','High MAP with a normal CO.'],
+['Heart failure',[85,41,25],'The pump is weak, but constriction holds MAP close to normal.','Pump. Stroke volume is low.','Heart rate and TPR rise to protect MAP.','MAP looks fair while flow is poor.'],
+['Cardiogenic shock',[110,23,26],'The pump fails so badly that constriction cannot make up for it.','Pump. Severe failure.','Fast heart and strong constriction, but not enough.','Low MAP, low CO, cold skin, congested veins.'],
+['Blood loss',[110,30,25],'Less blood returns to the heart, so stroke volume and MAP fall.','Volume. The heart is underfilled.','Fast heart and constriction limit the drop.','Low CO, cold skin, flat neck veins.'],
+['Septic shock',[120,67,7.5],'Widespread dilation: MAP falls even though output is high.','Pipes. Resistance is far too low.','The heart beats faster and CO often rises.','Low MAP with a high CO, often warm skin early on.'],
+['Neurogenic shock',[55,73,13],'Sympathetic tone is lost, so the vessels dilate and the heart stays slow.','Pipes. Sympathetic nerves are cut off.','The heart cannot speed up as it should.','Low MAP with a slow pulse.'],
+['Anaphylaxis',[130,31,11],'Vessels dilate and leak, so resistance and filling both fall.','Pipes and volume together.','The heart races, but too little blood returns.','Sudden, after a trigger. Adrenaline is the first treatment.'],
+['Pregnancy',[85,80,12.5],'Output rises, but resistance falls further, so MAP dips slightly.','None. This is a normal change.','Heart rate and stroke volume both rise.','High CO with a slightly low MAP.'],
+['Phaeochromo\u00ADcytoma',[102,64,25],'An adrenaline and noradrenaline surge drives heart and vessels at once.','Pump and pipes, both overdriven.','The surge overrides normal control.','Attacks of headache, sweating and palpitations.']];
+let pg=0,cd=0;
+const SL=[['hr','Heart rate',40,180,1,v=>Math.round(v)+' bpm'],['sv','Stroke volume',15,130,1,v=>Math.round(v)+' mL'],['tpr','Resistance (TPR)',5,35,.5,v=>v<17.5?v.toFixed(1)+', dilated':v>20.5?v.toFixed(1)+', constricted':v.toFixed(1)+', normal']];
+$('pre').innerHTML=PR.map((p,i)=>`<button type="button" id="p${i}">${p[0]}</button>`).join('');
+$('sl').innerHTML=SL.map(s=>`<div><label for="${s[0]}"><span>${s[1]}</span><output id="${s[0]}-o" for="${s[0]}"></output></label><input type="range" id="${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}"></div>`).join('');
+$('cpre').innerHTML=CD.map((c,i)=>`<button type="button" id="c${i}">${c[0]}</button>`).join('');
+let v=[70,70,19],goal=[...v],P=93.1,run=0,last=0,busy=false,trail=[],W=600,H=250;
+const co=()=>v[0]*v[1]/1000,out=()=>P/v[2],clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+// Outer wall: a bulging aorta, then a thick-walled arteriole section.
+const half=(x,p)=>x<130?20:x<=410?20+(clamp(18+p*.28,22,68)-20)*Math.sin(Math.PI*(x-130)/280)**2:20+15*sm((x-420)/24)*(1-sm((x-592)/18));
+const gap=()=>clamp(14*Math.pow(19/v[2],1.2),5,30);
+const lumen=(x,p)=>{const h=half(x,p);return x<430||x>606?h:h+(gap()-h)*Math.min(sm((x-436)/24),1-sm((x-584)/22))};
+function shape(p,a,b){let t='',u='';for(let x=a;x<=b;x+=6){const h=half(x,p);t+=(t?'L':'M')+x+' '+(75-h).toFixed(1);u=`L${x} ${(75+h).toFixed(1)}`+u}return[t,u]}
+const cells=Array.from({length:44},(_,i)=>({x:85+i*12,k:((i*37)%17)/8.5-1}));
+const block=(x,l,q)=>{const h=clamp(2+q*1.25,3,22),d=h+7;return`M${x} ${75-h/2}H${x+l-16}V${75-d/2-3}L${x+l} 75L${x+l-16} ${75+d/2+3}V${75+h/2}H${x}Z`};
+const arrow=(a,b)=>{const r=a/b-1;return Math.abs(r)<.02?'↔':r>0?'↑':'↓'};
+function paint(){
+const q=co(),o=out(),[t,b]=shape(P,80,614);$('tube').setAttribute('d',t+b+'Z');
+const[rt,rb]=shape(93.1,130,410);$('rest').setAttribute('d',rt+rb.replace('L','M'));$('rest').setAttribute('opacity',clamp(Math.abs(P-93.1)/10-.2,0,1));
+const g=gap(),rel=v[2]/19-1;let mt='',mb='';for(let x=436;x<=606;x+=5){const l=lumen(x,P);mt+=(mt?'L':'M')+x+' '+(75-l).toFixed(1);mb+=(mb?'L':'M')+x+' '+(75+l).toFixed(1)}
+let ot='',ob='';for(let x=606;x>=436;x-=5){const h=half(x,P)-1.5;ot+=`L${x} ${(75-h).toFixed(1)}`;ob+=`L${x} ${(75+h).toFixed(1)}`}$('wa').setAttribute('d',mt+ot+'Z'+mb+ob+'Z');
+$('nl').setAttribute('d','M464 61H580M464 89H580');$('nl').setAttribute('opacity',clamp(Math.abs(rel)*6-.4,0,1));
+let z='';const sg=rel>0?1:-1;if(rel>0)for(const x of[482,522,562])for(const k of[-1,1]){const y0=75+k*(g+17),y1=75+k*(g+6);z+=`M${x} ${y0}V${y1}M${x-5} ${y1+k*5}L${x} ${y1}L${x+5} ${y1+k*5}`}
+$('sq').setAttribute('d',z);$('sq').setAttribute('opacity',clamp(rel*6-.4,0,1));
+$('ta').textContent='Arterioles '+(rel>.08?'constricted':rel<-.08?'dilated':'normal');$('tr').textContent='TPR '+v[2].toFixed(1)+(rel>.02?' ↑':rel<-.02?' ↓':'');
+const d=q-o,s=Math.sign(d),a=clamp(Math.abs(d)/.8,0,1);let p='';
+for(const x of[180,225,270,315,360]){const h=half(x,P),e=h-5,f=e-13,m=s>0?e:f,n=s>0?f:e,w=s>0?-5:5;for(const k of[-1,1])p+=`M${x} ${75+k*n}V${75+k*m}M${x-5} ${75+k*(m+w)}L${x} ${75+k*m}L${x+5} ${75+k*(m+w)}`}
+$('push').setAttribute('d',p);$('push').setAttribute('opacity',a);
+$('ain').setAttribute('d',block(6,70,q));$('aout').setAttribute('d',block(618,58,o));
+$('cells').innerHTML=cells.map(c=>{const l=lumen(c.x,P)-(c.x>436&&c.x<606?4:8);return`<circle cx="${c.x.toFixed(1)}" cy="${(75+c.k*Math.max(1,l)).toFixed(1)}" r="3.200" fill="var(--red)"/>`}).join('');
+$('mt').textContent='MAP '+Math.round(P);$('ti').textContent=`In ${q.toFixed(1)} L/min`;$('to').textContent=`Out ${o.toFixed(1)} L/min`;$('tv').textContent=`Aorta holds ${Math.round(C*P)} mL`;
+SL.forEach((s,i)=>{$(s[0]+'-o').textContent=s[5](v[i])});
+$('e0').textContent=arrow(q,4.9)+' '+q.toFixed(1);$('e1').textContent=arrow(v[2],19)+' '+v[2].toFixed(1);$('e2').textContent=arrow(P,93.1)+' '+Math.round(P);
+$('state').textContent=Math.abs(d)<.06?'Out = in: steady':d>0?'In > out: filling':'Out > in: draining';
+graph(q)}
+function graph(q){
+if(W<60||H<60)return;const L=44,B=H-38,xm=16,ym=200,X=c=>L+c/xm*(W-L-12),Y=p=>B-p/ym*(B-12),small=H<200;let h='';
+for(let p=0;p<=200;p+=small?100:50)h+=`<line x1="${L}" x2="${W-12}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text class="s" x="${L-7}" y="${Y(p)+5}" text-anchor="end">${p}</text>`;
+for(let c=0;c<=16;c+=4)h+=`<text class="s" x="${X(c)}" y="${B+17}" text-anchor="middle">${c}</text>`;
+const ray=(r,c,w,dash)=>{const e=Math.min(xm,ym/r);h+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(e)}" y2="${Y(e*r)}" stroke="${c}" stroke-width="${w}" ${dash?'stroke-dasharray="6 5"':''}/>`;return e};
+ray(27,'var(--wall)',2,1);ray(19,'var(--wall)',2,1);ray(12,'var(--wall)',2,1);ray(v[2],'var(--red)',3.5,0);
+const tag=(r,p,n,l)=>h+=`<text class="s" x="${X(p/r)+(l?-9:9)}" y="${Y(p)+(l?0:14)}" text-anchor="${l?'end':'start'}">${n}</text>`;
+if(W>380){tag(27,182,'Constricted',1);tag(19,182,'Normal');tag(12,150,'Dilated')}
+h+=`<text class="s" x="${W-12}" y="${H-5}" text-anchor="end">Cardiac output, L/min</text><text class="s" x="${L}" y="${H-5}">MAP, mmHg (vertical)</text>`;
+const cx=X(Math.min(q,xm)),cy=Y(Math.min(P,ym));
+if(trail.length>1)h+=`<path d="M${trail.map(t=>X(Math.min(t[0],xm)).toFixed(1)+' '+Y(Math.min(t[1],ym)).toFixed(1)).join('L')}L${cx} ${cy}" fill="none" stroke="var(--blue)" stroke-width="2.500"/>`;
+h+=`<circle cx="${X(4.9)}" cy="${Y(93.1)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="8" fill="var(--blue)" stroke="var(--bg)" stroke-width="2"/>`;
+$('gr').innerHTML=h;$('gr').setAttribute('aria-label',`Graph of mean arterial pressure against cardiac output: now ${q.toFixed(1)} L/min and ${Math.round(P)} mmHg`)}
+function say(){if(pg){const c=CD[cd],y=c[1].join()===goal.join(),m=Math.round(goal[0]*goal[1]*goal[2]/1000);CD.forEach((_,j)=>$('c'+j).setAttribute('aria-pressed',cd===j));
+[3,4,5].forEach((k,i)=>$('d'+i).textContent=c[k]);$('why').textContent=y?c[2]:`Changed from the ${c[0].toLowerCase()} values: MAP now settles at ${m}.`;return}
+const k=goal.join(),i=PR.findIndex(p=>p[1].join()===k);PR.forEach((_,j)=>$('p'+j).setAttribute('aria-pressed',i===j));
+const m=goal[0]*goal[1]*goal[2]/1000;$('why').textContent=i>=0?PR[i][2]:m>200?`This settles at ${Math.round(m)}, off the graph. Reflexes would stop it in life.`:`CO ${(goal[0]*goal[1]/1000).toFixed(1)} × TPR ${goal[2].toFixed(1)} settles at MAP ${Math.round(m)}.`}
+// Pressure follows the volume held: change in volume = flow in - flow out.
+function tick(n){if(last){const d=Math.min(.05,(n-last)/1000);P+=d*(co()-out())*1000/60/C;
+for(const c of cells){const f=clamp((c.x-130)/280,0,1),q=co()*(1-f)+out()*f;c.x+=d*Math.min(16,q)*17*20/Math.max(9,lumen(c.x,P));if(c.x>612)c.x-=528}
+if(Math.abs(co()-out())>.05){const l=trail[trail.length-1];if(!l||Math.hypot(l[0]-co(),(l[1]-P)/12)>.08)trail.push([co(),P]);if(trail.length>400)trail.shift()}}
+last=n;paint();requestAnimationFrame(tick)}
+const settle=()=>{P=co()*v[2];trail=[];paint()};
+function glide(to){goal=[...to];SL.forEach((s,i)=>$(s[0]).value=to[i]);say();const id=++run;trail=[[co(),P]];if(calm){v=[...to];return settle()}
+const f=[...v];let t0=0;$('why').animate([{opacity:0},{opacity:1}],{duration:500});
+const step=n=>{if(id!==run)return;t0=t0||n;const p=Math.min(1,(n-t0)/700),e=p*p*(3-2*p);v=p<1?f.map((a,i)=>a*Math.pow(to[i]/a,e)):[...to];if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+CD.forEach((c,i)=>$('c'+i).onclick=()=>{cd=i;glide(c[1]);if(!calm)$('dl').animate([{opacity:0},{opacity:1}],{duration:500})});
+function page(n){pg=n;['pre','steps'].forEach(i=>$(i).hidden=!!n);['cpre','dl'].forEach(i=>$(i).hidden=!n);[0,1].forEach(i=>$('v'+i).setAttribute('aria-pressed',i===n))}
+const fromHash=()=>{const n=location.hash==='#conditions'?1:0;if(n!==pg){page(n);cd=0;glide(PR[0][1])}};
+[0,1].forEach(i=>$('v'+i).onclick=()=>{if(i===pg)return;page(i);cd=0;glide(PR[0][1]);if(!calm)document.querySelector('aside').animate([{opacity:.1},{opacity:1}],{duration:500});try{history.replaceState(null,'',i?'#conditions':'#factors')}catch{}});
+addEventListener('hashchange',fromHash);
+PR.forEach((p,i)=>$('p'+i).onclick=()=>glide(p[1]));
+SL.forEach((s,i)=>$(s[0]).oninput=()=>{run++;v=[...goal];v[i]=+$(s[0]).value;goal=[...v];if(Math.abs(co()-out())<.5||!trail.length)trail=[[co(),P]];say();if(calm)settle()});
+const start=d=>{page(d?.g?(d.pg?1:0):location.hash==='#conditions'?1:0);if(CD[d?.cd])cd=d.cd;if(Array.isArray(d?.g)&&d.g.length===3&&d.g.every(Number.isFinite))v=[...d.g];goal=[...v];SL.forEach((s,i)=>$(s[0]).value=v[i]);say();settle()};
+start();
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({g:goal,pg,cd}));if(hot?.ready)hot.ready(start);else if(hot?.data)start(hot.data);
+const ro=new ResizeObserver(()=>{W=$('bot').clientWidth;H=$('bot').clientHeight;const r=$('ao').getBoundingClientRect(),k=Math.min(r.width/680,r.height/178)||1;$('ao').style.setProperty('--fs',clamp(13/k,14,21)+'px');paint()});ro.observe($('bot'));
+if(!calm)requestAnimationFrame(tick);
+}
+</script>
+</body></html>
